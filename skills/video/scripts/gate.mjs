@@ -16,42 +16,35 @@ const dir = path.resolve(arg("dir", ".video"));
 const qaDir = path.join(dir, "qa");
 const blockers = [];
 
-function needFile(rel, pred = (s) => s.length > 20) {
-  const p = path.join(dir, rel);
-  if (!fs.existsSync(p)) {
-    blockers.push(`missing ${rel}`);
-    return null;
+function readObject(rel) {
+  try {
+    const value = JSON.parse(fs.readFileSync(path.join(qaDir, rel), "utf8"));
+    if (value && typeof value === "object" && !Array.isArray(value)) return value;
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      blockers.push(`missing qa/${rel}`);
+      return null;
+    }
   }
-  const body = fs.readFileSync(p, "utf8");
-  if (!pred(body)) blockers.push(`thin/invalid ${rel}`);
-  return body;
+  blockers.push(`invalid qa/${rel}`);
+  return null;
 }
 
-const reportPath = path.join(qaDir, "report.json");
-if (!fs.existsSync(reportPath)) {
-  blockers.push("missing qa/report.json — run ship.mjs first");
-} else {
-  const report = JSON.parse(fs.readFileSync(reportPath, "utf8"));
-  if (!report.ok) blockers.push(`ship failed: ${(report.failed || []).join(", ")}`);
+const report = readObject("report.json");
+if (report && report.ok !== true) blockers.push("ship failed — see qa/report.json");
+
+try {
+  const review = fs.readFileSync(path.join(qaDir, "visual-review.md"), "utf8");
+  const verdicts = [...review.matchAll(/^\s*(?:#+\s*)?verdict\s*[:\-]?\s*([^\r\n]+)/gim)];
+  if (verdicts.length !== 1 || verdicts[0][1].trim().toUpperCase() !== "PASS") {
+    blockers.push("visual review requires one unambiguous PASS verdict");
+  }
+} catch {
+  blockers.push("missing or unreadable qa/visual-review.md");
 }
 
-needFile("qa/visual-review.md", (s) => /verdict/i.test(s));
-const review = fs.existsSync(path.join(qaDir, "visual-review.md"))
-  ? fs.readFileSync(path.join(qaDir, "visual-review.md"), "utf8")
-  : "";
-if (review) {
-  const m = review.match(/verdict\s*[:\-]?\s*(PASS|FAIL)/i);
-  if (!m) blockers.push("visual-review.md missing PASS/FAIL verdict");
-  else if (m[1].toUpperCase() === "FAIL") blockers.push("visual review FAIL");
-}
-
-const accepted = path.join(qaDir, "storyboard-accepted.json");
-if (fs.existsSync(accepted)) {
-  const j = JSON.parse(fs.readFileSync(accepted, "utf8"));
-  if (j.accepted !== true) blockers.push("storyboard not accepted");
-} else {
-  blockers.push("missing storyboard-accepted.json");
-}
+const acceptance = readObject("storyboard-accepted.json");
+if (acceptance && acceptance.accepted !== true) blockers.push("storyboard not accepted");
 
 const ready = blockers.length === 0;
 const out = {
@@ -59,6 +52,7 @@ const out = {
   at: new Date().toISOString(),
   blockers,
 };
+fs.mkdirSync(qaDir, { recursive: true });
 fs.writeFileSync(path.join(qaDir, "gate.json"), JSON.stringify(out, null, 2));
 console.log(ready ? "READY" : "BLOCKED");
 console.log(JSON.stringify(out, null, 2));
