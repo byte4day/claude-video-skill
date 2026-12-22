@@ -16,27 +16,47 @@ const dir = path.resolve(arg("dir", ".video"));
 const boardPath = path.join(dir, "storyboard.json");
 const settingsPath = path.join(dir, "settings.json");
 
-if (!fs.existsSync(boardPath)) {
-  console.error(JSON.stringify({ ok: false, error: "missing storyboard.json", dir }));
-  process.exit(1);
-}
-
-const board = JSON.parse(fs.readFileSync(boardPath, "utf8"));
-const settings = fs.existsSync(settingsPath)
-  ? JSON.parse(fs.readFileSync(settingsPath, "utf8"))
-  : {};
-
-const scenes = board.scenes || [];
 const errors = [];
 const warnings = [];
+
+function readObject(file) {
+  try {
+    const data = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (data && typeof data === "object" && !Array.isArray(data)) return data;
+  } catch (error) {
+    errors.push(`${path.basename(file)}: ${error.message}`);
+    return {};
+  }
+  errors.push(`${path.basename(file)} must be a JSON object`);
+  return {};
+}
+
+const board = readObject(boardPath);
+const settings = fs.existsSync(settingsPath) ? readObject(settingsPath) : {};
+const scenes = Array.isArray(board.scenes) ? board.scenes : [];
+const ids = new Set();
+for (const [field, value] of [["totalDurationSec", board.totalDurationSec], ["settings.durationSec", settings.durationSec]]) {
+  if (value !== undefined && (!Number.isFinite(value) || value <= 0)) errors.push(`invalid ${field}`);
+}
 
 if (!scenes.length) errors.push("no scenes");
 
 let cursor = 0;
 let sum = 0;
-for (const s of scenes) {
-  if (typeof s.durationSec !== "number" || s.durationSec <= 0) {
-    errors.push(`scene ${s.id || "?"}: invalid durationSec`);
+for (const [index, s] of scenes.entries()) {
+  if (!s || typeof s !== "object" || Array.isArray(s)) {
+    errors.push(`scene at position ${index + 1} must be an object`);
+    continue;
+  }
+  if (s.id != null) {
+    if (ids.has(String(s.id))) errors.push(`duplicate scene id: ${s.id}`);
+    ids.add(String(s.id));
+  }
+  if (s.startSec !== undefined && (!Number.isFinite(s.startSec) || s.startSec < 0)) {
+    errors.push(`scene ${s.id ?? index + 1}: invalid startSec`);
+  }
+  if (!Number.isFinite(s.durationSec) || s.durationSec <= 0) {
+    errors.push(`scene ${s.id ?? index + 1}: invalid durationSec`);
     continue;
   }
   if (typeof s.startSec === "number" && Math.abs(s.startSec - cursor) > 0.05) {
@@ -51,14 +71,14 @@ for (const s of scenes) {
 }
 
 const target = board.totalDurationSec ?? settings.durationSec ?? sum;
-if (Math.abs(sum - target) > 0.5) {
+if (Number.isFinite(target) && Math.abs(sum - target) > 0.5) {
   errors.push(`duration sum ${sum}s != target ${target}s`);
 }
-if (settings.durationSec && Math.abs(sum - settings.durationSec) > 2) {
+if (Number.isFinite(settings.durationSec) && Math.abs(sum - settings.durationSec) > 2) {
   warnings.push(`sum ${sum}s drifts from settings.durationSec ${settings.durationSec}s`);
 }
 
-const beats = new Set(scenes.map((s) => s.beat).filter(Boolean));
+const beats = new Set(scenes.map((s) => s?.beat).filter(Boolean));
 if (!beats.has("hook") && !beats.has("key")) {
   warnings.push("no hook/key beat — weak open");
 }

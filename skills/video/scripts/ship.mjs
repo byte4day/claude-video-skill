@@ -4,6 +4,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 
 function arg(name, fallback) {
@@ -49,11 +50,18 @@ if (fs.existsSync(accepted)) {
   check("storyboard-accepted", false, "missing — waive only if user said so");
 }
 
-const budgetScript = path.join(path.dirname(new URL(import.meta.url).pathname), "budget.mjs");
+const budgetScript = fileURLToPath(new URL("./budget.mjs", import.meta.url));
 const budget = spawnSync(process.execPath, [budgetScript, "--dir", dir], { encoding: "utf8" });
 check("budget", budget.status === 0, (budget.stdout || budget.stderr || "").slice(0, 500));
 
-const settings = JSON.parse(fs.readFileSync(path.join(dir, "settings.json"), "utf8"));
+let settings = {};
+try {
+  const value = JSON.parse(fs.readFileSync(path.join(dir, "settings.json"), "utf8"));
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("expected an object");
+  settings = value;
+} catch (error) {
+  check("settings", false, error.message);
+}
 const remotionDir = path.join(dir, "remotion");
 const threeDir = path.join(dir, "three");
 const hasRemotion =
@@ -75,7 +83,12 @@ if (settings.engine === "remotion") {
 const buildNotes = path.join(dir, "build-notes.md");
 check("build-notes", fs.existsSync(buildNotes), buildNotes);
 
-const facts = fs.readFileSync(path.join(dir, "research", "facts.md"), "utf8");
+let facts = "";
+try {
+  facts = fs.readFileSync(path.join(dir, "research", "facts.md"), "utf8");
+} catch (error) {
+  check("facts-readable", false, error.message);
+}
 check("facts-sourced", /\(source:/i.test(facts) || /https?:\/\//.test(facts), "facts should cite URLs");
 
 const failed = checks.filter((c) => !c.pass);
