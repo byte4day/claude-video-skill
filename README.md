@@ -4,14 +4,14 @@
   <img src="assets/logo.svg" alt="Product Video logo" width="160" height="160" />
 </p>
 
-Claude Code plugin by **[字节4](https://github.com/byte4day)** (`byte4day`): **product / game → researched storyboard → Remotion or Three.js → QA gate → MP4**.
+Claude Code plugin by **[numancli](https://github.com/numancli)**: **product / game → researched storyboard → Remotion or Three.js → QA gate → MP4**.
 
 Researched against Remotion’s official skills, Promptfilm, Animatic, VideoKit, HyperFrames, Renzaflow, and Claude Code’s skills/agents/plugins model (see [`research/`](research/)).
 
 ## Install (Claude Code)
 
 ```bash
-claude plugin marketplace add byte4day/claude-video-skill
+claude plugin marketplace add numancli/claude-video-skill
 claude plugin install product-video@product-video
 ```
 
@@ -78,4 +78,4 @@ research/           ecosystem research archive
 
 ## License
 
-MIT © 字节4
+MIT © numancli

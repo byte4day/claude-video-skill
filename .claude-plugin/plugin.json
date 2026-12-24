@@ -5,11 +5,11 @@
   "version": "0.2.0",
   "description": "Product/game → researched storyboard → Remotion or Three.js → QA gate → MP4",
   "author": {
-    "name": "字节4",
-    "url": "https://github.com/byte4day"
+    "name": "numancli",
+    "url": "https://github.com/numancli"
   },
-  "homepage": "https://github.com/byte4day/claude-video-skill",
-  "repository": "https://github.com/byte4day/claude-video-skill",
+  "homepage": "https://github.com/numancli/claude-video-skill",
+  "repository": "https://github.com/numancli/claude-video-skill",
   "license": "MIT",
   "keywords": [
     "video",

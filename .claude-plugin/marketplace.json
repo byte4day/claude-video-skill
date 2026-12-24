@@ -2,8 +2,8 @@
   "name": "product-video",
   "description": "Production video skill for Claude Code — research, storyboard, Remotion/Three.js, QA",
   "owner": {
-    "name": "字节4",
-    "url": "https://github.com/byte4day"
+    "name": "numancli",
+    "url": "https://github.com/numancli"
   },
   "plugins": [
     {
